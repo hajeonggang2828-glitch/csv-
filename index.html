@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Camera Error Correction Lab — 자동/수동 실험 CSV 분석 대시보드</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Inter & Noto Sans KR Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans KR', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (replaces alert/confirm) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation / Header -->
+  <header class="bg-slate-900 text-white shadow-md border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Camera Error Correction Lab — CSV 분석 대시보드</h1>
+          <p class="text-xs sm:text-sm text-slate-400">자동 비교 실험(5환경 × 3모드 = 15단계) 및 수동 CSV 로그 통합 분석기</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="loadDemoBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition shadow-sm cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z" />
+          </svg>
+          자동 비교 실험 샘플 데이터(15단계) 불러오기
+        </button>
+        <button id="clearDataBtn" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs sm:text-sm font-medium transition cursor-pointer">
+          데이터 초기화
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. File Upload & Status Banner -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <div id="dropZone" class="border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-6 sm:p-7 text-center transition-colors cursor-pointer bg-slate-50/70">
+        <input id="fileInput" type="file" accept=".csv,text/csv" multiple class="hidden" />
+        <div class="mx-auto w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mb-2.5">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+        </div>
+        <p class="text-sm sm:text-base font-semibold text-slate-700">CSV 실험 로그 파일을 끌어다 놓거나 클릭하여 업로드하세요</p>
+        <p class="text-xs text-slate-500 mt-1">
+          <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">auto_experiment_*.csv</code> 및
+          <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">experiment_*.csv</code> 다중 파일 병합 · 구버전 CSV 하위 호환 · UTF-8 BOM 자동 처리
+        </p>
+      </div>
+
+      <!-- Loaded File Badges -->
+      <div id="fileListContainer" class="hidden flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold text-slate-500 mr-1">불러온 파일:</span>
+        <div id="fileChips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Auto Experiment Status Banner -->
+      <div id="autoStatusBanner" class="hidden rounded-xl bg-slate-900 text-slate-100 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+        <div class="flex items-center gap-2.5">
+          <span id="bannerBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold text-xs">AUTO EXP</span>
+          <span id="bannerExpId" class="font-semibold text-white">실험 ID: -</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
+          <span id="bannerStages">완료 단계: -</span>
+          <span id="bannerDuration">단계당 시간: -</span>
+          <span id="bannerFrames">총 프레임: -</span>
+          <span id="bannerYoloRate">YOLO 활성 비율: -</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard Area (Hidden until data is loaded) -->
+    <div id="dashboardContent" class="hidden space-y-6">
+
+      <!-- 2. Filter Bar -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          <div>
+            <label for="filterExpId" class="block text-xs font-semibold text-slate-500 mb-1">실험 ID (experiment_id)</label>
+            <select id="filterExpId" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="ALL">전체 실험</option>
+            </select>
+          </div>
+          <div>
+            <label for="filterDegradation" class="block text-xs font-semibold text-slate-500 mb-1">환경 조건 (degradation)</label>
+            <select id="filterDegradation" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="ALL">전체 환경</option>
+            </select>
+          </div>
+          <div>
+            <label for="filterMode" class="block text-xs font-semibold text-slate-500 mb-1">보정 모드 (mode)</label>
+            <select id="filterMode" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="ALL">전체 모드</option>
+            </select>
+          </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 transition">
+            <input id="filterCore3Only" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer" />
+            <span class="text-xs sm:text-sm font-medium text-slate-700">핵심 3모드만 보기 (1/6/7)</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 transition">
+            <input id="filterYoloOnly" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer" />
+            <span class="text-xs sm:text-sm font-medium text-slate-700">YOLO 활성 행만 보기</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- 3. KPI Cards (4) -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- KPI 1: Harsh Weather Avg Confidence -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">악천후 평균 신뢰도 (None 제외)</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">CONF</span>
+          </div>
+          <div class="mt-3">
+            <div id="kpiHarshConf" class="text-2xl font-bold text-emerald-700">-</div>
+            <p id="kpiHarshConfSub" class="text-xs text-slate-500 mt-1">Adaptive vs Original 비교</p>
+          </div>
+        </div>
+
+        <!-- KPI 2: Correction Time Reduction -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">보정 시간 단축률 (M7 vs M6)</span>
+            <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">ms</span>
+          </div>
+          <div class="mt-3">
+            <div id="kpiTimeReduction" class="text-2xl font-bold text-blue-700">-</div>
+            <p id="kpiTimeReductionSub" class="text-xs text-slate-500 mt-1">전체 보정 대비 연산 절감</p>
+          </div>
+        </div>
+
+        <!-- KPI 3: Avg FPS Comparison -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">핵심 3모드 평균 FPS</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-xs">FPS</span>
+          </div>
+          <div class="mt-3">
+            <div id="kpiAvgFps" class="text-2xl font-bold text-slate-900">-</div>
+            <p id="kpiAvgFpsSub" class="text-xs text-slate-500 mt-1">M1 / M6 / M7 비교</p>
+          </div>
+        </div>
+
+        <!-- KPI 4: Experiment Uniformity -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">실험 균일성 (단계 · 프레임)</span>
+            <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center font-bold text-xs">15S</span>
+          </div>
+          <div class="mt-3">
+            <div id="kpiUniformity" class="text-2xl font-bold text-slate-900">-</div>
+            <p id="kpiUniformitySub" class="text-xs text-slate-500 mt-1">완료 단계 및 단계당 평균 프레임</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Auto Analysis Report Draft Box -->
+      <section class="bg-gradient-to-r from-blue-50/80 via-white to-emerald-50/70 rounded-2xl shadow-sm border border-blue-200/80 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">탐구 보고서용 자동 분석 요약</h2>
+          </div>
+          <button id="copyReportBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition shadow-sm cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            요약 문장 복사
+          </button>
+        </div>
+        <div id="autoReportText" class="text-xs sm:text-sm text-slate-700 leading-relaxed space-y-1.5"></div>
+      </section>
+
+      <!-- 4. Core Section: 5 Environments x 3 Modes Comparison Matrix -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">5환경 × 3모드 비교 매트릭스</h2>
+            <p class="text-xs text-slate-500 mt-0.5">각 환경 조건에서 가장 우수한 모드의 셀이 강조 표시됩니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Metric Tabs -->
+            <div id="matrixTabs" class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 gap-1">
+              <button data-metric="conf" type="button" class="matrix-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-blue-700 shadow-sm">평균 YOLO 신뢰도</button>
+              <button data-metric="corr_ms" type="button" class="matrix-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">평균 보정 시간 (ms)</button>
+              <button data-metric="fps" type="button" class="matrix-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">평균 FPS</button>
+              <button data-metric="detect_rate" type="button" class="matrix-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">YOLO 탐지 성공률 (%)</button>
+            </div>
+            <!-- Export Buttons -->
+            <button id="copyMatrixTsvBtn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              매트릭스 표 복사 (TSV)
+            </button>
+            <button id="downloadMatrixCsvBtn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition cursor-pointer">
+              매트릭스 CSV 저장
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200 whitespace-nowrap">
+                <th class="py-3 px-4 font-semibold">환경 조건</th>
+                <th class="py-3 px-4 font-semibold text-right">Original (1)</th>
+                <th class="py-3 px-4 font-semibold text-right">All Corrections (6)</th>
+                <th class="py-3 px-4 font-semibold text-right">Adaptive Auto (7)</th>
+                <th class="py-3 px-4 font-semibold text-right">Adaptive vs Original</th>
+                <th class="py-3 px-4 font-semibold text-right">Adaptive vs All</th>
+                <th class="py-3 px-4 font-semibold text-center">환경별 최고 모드</th>
+              </tr>
+            </thead>
+            <tbody id="matrixTableBody" class="divide-y divide-slate-100 text-slate-700 whitespace-nowrap"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. Interactive Visualization Charts (5 Charts) -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Chart 1: Grouped Bar - Confidence by Environment -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">1. 환경별 3모드 평균 YOLO 신뢰도</h3>
+              <p class="text-xs text-slate-500">5개 환경 조건에서 Original / All Corrections / Adaptive Auto 비교</p>
+            </div>
+            <button data-export-chart="envConfChart" data-filename="chart1_env_confidence.png" type="button" class="export-chart-btn shrink-0 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition cursor-pointer">PNG 저장</button>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="envConfChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Grouped Bar - Performance (ms / FPS toggle) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">2. 환경별 3모드 처리 성능 비교</h3>
+              <p class="text-xs text-slate-500">보정 연산 시간(ms)과 실시간 처리 속도(FPS) 전환 비교</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                <button id="perfToggleMs" type="button" class="px-2.5 py-1 rounded-md font-semibold bg-white text-blue-700 shadow-sm cursor-pointer">보정 시간(ms)</button>
+                <button id="perfToggleFps" type="button" class="px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">FPS</button>
+              </div>
+              <button data-export-chart="envPerfChart" data-filename="chart2_env_performance.png" type="button" class="export-chart-btn px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition cursor-pointer">PNG 저장</button>
+            </div>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="envPerfChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 3: 15-Stage Timeline -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col lg:col-span-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">3. 자동 실험 15단계 타임라인</h3>
+              <p class="text-xs text-slate-500">단계별(또는 프레임 순서별) 지표 추이 — 점에 마우스를 올리면 환경·모드·적용 필터를 확인할 수 있습니다</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="tsMetricSelect" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="avg_confidence">평균 신뢰도 (avg_confidence)</option>
+                <option value="correction_ms">보정 시간 ms (correction_ms)</option>
+                <option value="fps">실시간 FPS (fps)</option>
+                <option value="brightness">밝기 (brightness)</option>
+                <option value="contrast">대비 (contrast)</option>
+                <option value="haze_score">안개 지수 (haze_score)</option>
+                <option value="blur_score">선명도/블러 (blur_score)</option>
+                <option value="noise_score">노이즈 지수 (noise_score)</option>
+              </select>
+              <button data-export-chart="timelineChart" data-filename="chart3_stage_timeline.png" type="button" class="export-chart-btn px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition cursor-pointer">PNG 저장</button>
+            </div>
+          </div>
+          <div class="relative h-72 sm:h-80 w-full">
+            <canvas id="timelineChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 4: Speed-Accuracy Efficiency Scatter -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">4. 속도-정확도 효율성 산점도</h3>
+              <p class="text-xs text-slate-500">좌상단(빠른 보정 시간 + 높은 신뢰도)에 가까울수록 효율이 우수합니다</p>
+            </div>
+            <button data-export-chart="scatterChart" data-filename="chart4_speed_accuracy_scatter.png" type="button" class="export-chart-btn shrink-0 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition cursor-pointer">PNG 저장</button>
+          </div>
+          <div class="relative h-72 w-full">
+            <canvas id="scatterChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 5: Mode 7 Adaptive Steps Diagnosis per Environment -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">5. Mode 7 환경별 실제 적용 필터 진단</h3>
+              <p class="text-xs text-slate-500">각 환경에서 적응형 보정이 선택한 <code class="text-slate-600">adaptive_steps</code> 비율(%)</p>
+            </div>
+            <button data-export-chart="adaptiveEnvChart" data-filename="chart5_adaptive_diagnosis.png" type="button" class="export-chart-btn shrink-0 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600 transition cursor-pointer">PNG 저장</button>
+          </div>
+          <div id="adaptiveEmptyState" class="hidden py-12 text-center text-sm text-slate-400">
+            현재 필터 조건에 해당하는 Mode 7 (Adaptive Auto) 데이터가 없습니다.
+          </div>
+          <div id="adaptiveChartBox" class="relative h-72 w-full">
+            <canvas id="adaptiveEnvChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Detailed Stage / Condition Statistics Table -->
+      <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">단계별 / 조건별 상세 통계 테이블</h2>
+            <p class="text-xs text-slate-500 mt-0.5">컬럼 헤더를 클릭하여 정렬할 수 있습니다. (B: 밝기, C: 대비, H: 안개, Bl: 선명도, N: 노이즈)</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="copyDetailTsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              상세 요약표 복사 (TSV)
+            </button>
+            <button id="downloadDetailCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition cursor-pointer">
+              상세 CSV 내보내기
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr id="detailTableHeader" class="bg-slate-50 text-slate-600 uppercase tracking-wider border-b border-slate-200 whitespace-nowrap select-none">
+                <th data-sort="stage" class="py-3 px-3 font-semibold cursor-pointer hover:text-blue-600">Stage ↕</th>
+                <th data-sort="degradation" class="py-3 px-3 font-semibold cursor-pointer hover:text-blue-600">환경 ↕</th>
+                <th data-sort="mode" class="py-3 px-3 font-semibold cursor-pointer hover:text-blue-600">모드 ↕</th>
+                <th data-sort="frames" class="py-3 px-3 font-semibold text-right cursor-pointer hover:text-blue-600">프레임 ↕</th>
+                <th data-sort="duration" class="py-3 px-3 font-semibold text-right cursor-pointer hover:text-blue-600">시간(s) ↕</th>
+                <th data-sort="corrMean" class="py-3 px-3 font-semibold text-right cursor-pointer hover:text-blue-600">보정(ms, ±SD) ↕</th>
+                <th data-sort="detMean" class="py-3 px-3 font-semibold text-right cursor-pointer hover:text-blue-600">탐지(ms) ↕</th>
+                <th data-sort="fpsMean" class="py-3 px-3 font-semibold text-right cursor-pointer hover:text-blue-600">FPS ↕</th>
+                <th data-sort="confMean" class="py-3 px-3 font-semibold text-right cursor-pointer hover:text-blue-600">신뢰도(±SD) ↕</th>
+                <th class="py-3 px-3 font-semibold">환경 지표 평균 (B / C / H / Bl / N)</th>
+                <th class="py-3 px-3 font-semibold">주요 적용 필터</th>
+              </tr>
+            </thead>
+            <tbody id="detailTableBody" class="divide-y divide-slate-100 text-slate-700 whitespace-nowrap"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs text-slate-500">
+      Camera Error Correction Lab — 업로드된 CSV 파일은 서버로 전송되지 않으며 브라우저 메모리에서만 안전하게 분석됩니다.
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. Constants & Application State
+      // =========================================================================
+      const STANDARD_ENVS = ['None', 'Night(Dark)', 'Fog(Haze)', 'Motion Blur', 'Sensor Noise'];
+      const CORE_MODES = [1, 6, 7];
+      const MODE_LABELS = {
+        1: 'Original',
+        2: 'Deblurring',
+        3: 'Dehazing',
+        4: 'Deblur + Dehaze',
+        5: 'Denoising',
+        6: 'All Corrections',
+        7: 'Adaptive Auto',
+      };
+      const MODE_COLORS = {
+        1: { bg: 'rgba(100, 116, 139, 0.80)', border: 'rgb(71, 85, 105)' },   // Slate
+        6: { bg: 'rgba(245, 158, 11, 0.82)', border: 'rgb(217, 119, 6)' },    // Amber
+        7: { bg: 'rgba(16, 185, 129, 0.85)', border: 'rgb(5, 150, 105)' },    // Emerald
+      };
+
+      let rawRows = [];
+      let filteredRows = [];
+      let uploadedFiles = [];
+      let activeMatrixMetric = 'conf'; // 'conf' | 'corr_ms' | 'fps' | 'detect_rate'
+      let activePerfChartMode = 'corr_ms'; // 'corr_ms' | 'fps'
+      let detailRowsCache = [];
+      let detailSort = { key: 'stage', dir: 'asc' };
+      let currentMatrixExport = { headers: [], rows: [] };
+      let currentReportPlainText = '';
+
+      const charts = {
+        envConfChart: null,
+        envPerfChart: null,
+        timelineChart: null,
+        scatterChart: null,
+        adaptiveEnvChart: null,
+      };
+
+      // White canvas background plugin for crisp PNG exports
+      const whiteBgPlugin = {
+        id: 'customCanvasBackgroundColor',
+        beforeDraw: (chart) => {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.globalCompositeOperation = 'destination-over';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, chart.width, chart.height);
+          ctx.restore();
+        }
+      };
+
+      // =========================================================================
+      // 2. DOM References
+      // =========================================================================
+      const dropZone = document.getElementById('dropZone');
+      const fileInput = document.getElementById('fileInput');
+      const loadDemoBtn = document.getElementById('loadDemoBtn');
+      const clearDataBtn = document.getElementById('clearDataBtn');
+      const fileListContainer = document.getElementById('fileListContainer');
+      const fileChips = document.getElementById('fileChips');
+      const autoStatusBanner = document.getElementById('autoStatusBanner');
+      const dashboardContent = document.getElementById('dashboardContent');
+
+      const filterExpId = document.getElementById('filterExpId');
+      const filterDegradation = document.getElementById('filterDegradation');
+      const filterMode = document.getElementById('filterMode');
+      const filterCore3Only = document.getElementById('filterCore3Only');
+      const filterYoloOnly = document.getElementById('filterYoloOnly');
+
+      const tsMetricSelect = document.getElementById('tsMetricSelect');
+      const perfToggleMs = document.getElementById('perfToggleMs');
+      const perfToggleFps = document.getElementById('perfToggleFps');
+
+      // =========================================================================
+      // 3. Utilities (Toast, Clipboard, Escape, Stats)
+      // =========================================================================
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-800 text-white',
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-rose-600 text-white',
+        };
+        toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium pointer-events-auto transition-all duration-300 opacity-0 translate-y-2`;
+        toast.textContent = message;
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
+        setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => toast.remove(), 300);
+        }, 3000);
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg, 'success');
+        } catch (err) {
+          showToast('클립보드 복사에 실패했습니다.', 'error');
+        } finally {
+          ta.remove();
+        }
+      }
+
+      function downloadCsvFile(headers, rows, filename) {
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const content = '\uFEFF' + [
+          headers.map(esc).join(','),
+          ...rows.map((r) => r.map(esc).join(','))
+        ].join('\r\n');
+        const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`'${filename}' 파일을 저장했습니다.`, 'success');
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function parseNum(val) {
+        if (val === null || val === undefined || val === '') return null;
+        const n = Number(val);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function parseBool(val) {
+        if (typeof val === 'boolean') return val;
+        const s = String(val ?? '').trim().toLowerCase();
+        return s === 'true' || s === '1' || s === 'yes';
+      }
+
+      function calcStats(values) {
+        const valid = values.filter((v) => v !== null && v !== undefined && Number.isFinite(v));
+        if (valid.length === 0) return { mean: null, std: null, count: 0 };
+        const mean = valid.reduce((a, b) => a + b, 0) / valid.length;
+        const variance = valid.reduce((a, b) => a + (b - mean) ** 2, 0) / valid.length;
+        return { mean, std: Math.sqrt(variance), count: valid.length };
+      }
+
+      function fmt(val, digits = 2, fallback = '-') {
+        return val !== null && val !== undefined && Number.isFinite(val) ? val.toFixed(digits) : fallback;
+      }
+
+      function getOrderedEnvs(rows) {
+        const present = new Set(rows.map((r) => r.degradation));
+        const ordered = STANDARD_ENVS.filter((e) => present.has(e));
+        const extras = [...present].filter((e) => !STANDARD_ENVS.includes(e)).sort();
+        return [...ordered, ...extras];
+      }
+
+      // =========================================================================
+      // 4. CSV Parser (UTF-8 BOM, Quoted Fields, Backward Compatible)
+      // =========================================================================
+      function parseCSVText(text) {
+        const clean = text.replace(/^\uFEFF/, '');
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean[i];
+          const next = clean[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              field += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ',') {
+              row.push(field);
+              field = '';
+            } else if (ch === '\r' && next === '\n') {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = '';
+              i++;
+            } else if (ch === '\n' || ch === '\r') {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = '';
+            } else {
+              field += ch;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field);
+          rows.push(row);
+        }
+        if (rows.length < 2) return [];
+
+        const headers = rows[0].map((h) => h.trim());
+        const result = [];
+        for (let r = 1; r < rows.length; r++) {
+          const cols = rows[r];
+          if (cols.length === 1 && cols[0].trim() === '') continue;
+          const obj = {};
+          for (let c = 0; c < headers.length; c++) {
+            obj[headers[c]] = cols[c] !== undefined ? cols[c].trim() : '';
+          }
+          result.push(normalizeRow(obj));
+        }
+        return result;
+      }
+
+      function normalizeRow(raw) {
+        const modeNum = parseNum(raw.mode) ?? 1;
+        const expType = raw.experiment_type && raw.experiment_type !== '' ? raw.experiment_type : 'manual';
+        const expId = raw.experiment_id && raw.experiment_id !== '' ? raw.experiment_id : 'manual';
+        return {
+          timestamp: raw.timestamp || '',
+          experiment_type: expType,
+          experiment_id: expId,
+          stage_index: parseNum(raw.stage_index),
+          stage_total: parseNum(raw.stage_total),
+          stage_duration_s: parseNum(raw.stage_duration_s),
+          stage_elapsed_s: parseNum(raw.stage_elapsed_s),
+          frame_index: parseNum(raw.frame_index) ?? 0,
+          source: raw.source || 'Unknown',
+          degradation: raw.degradation && raw.degradation !== '' ? raw.degradation : 'None',
+          resolution: raw.resolution || '640x480',
+          mode: modeNum,
+          mode_name: raw.mode_name || MODE_LABELS[modeNum] || `Mode ${modeNum}`,
+          correction_ms: parseNum(raw.correction_ms),
+          detection_ms: parseNum(raw.detection_ms),
+          fps: parseNum(raw.fps),
+          yolo_on: parseBool(raw.yolo_on),
+          avg_confidence: parseNum(raw.avg_confidence),
+          brightness: parseNum(raw.brightness),
+          contrast: parseNum(raw.contrast),
+          haze_score: parseNum(raw.haze_score),
+          blur_score: parseNum(raw.blur_score),
+          noise_score: parseNum(raw.noise_score),
+          adaptive_steps: raw.adaptive_steps || '',
+        };
+      }
+
+      // =========================================================================
+      // 5. Realistic 15-Stage Auto Experiment Sample Data (300 rows)
+      // =========================================================================
+      function generateAutoDemoData() {
+        const expId = '20261223_093000';
+        const stageDuration = 5.0;
+        const framesPerStage = 20;
+        const totalStages = 15;
+
+        const envSpecs = [
+          {
+            deg: 'None', bright: 126, contrast: 58, haze: 0.24, blur: 310, noise: 2.1,
+            modes: {
+              1: { conf: 0.86, miss: 0.00, ms: 0.35, steps: 'Original' },
+              6: { conf: 0.81, miss: 0.05, ms: 22.4, steps: 'Dehaze+Denoise+Deblur' },
+              7: { conf: 0.86, miss: 0.00, ms: 1.05, steps: 'None(Clean)' },
+            }
+          },
+          {
+            deg: 'Night(Dark)', bright: 34, contrast: 20, haze: 0.11, blur: 64, noise: 6.2,
+            modes: {
+              1: { conf: 0.42, miss: 0.45, ms: 0.35, steps: 'Original' },
+              6: { conf: 0.46, miss: 0.35, ms: 23.1, steps: 'Dehaze+Denoise+Deblur' },
+              7: { conf: 0.77, miss: 0.05, ms: 9.8,  steps: 'LowLight(Gamma+CLAHE)+Denoise' },
+            }
+          },
+          {
+            deg: 'Fog(Haze)', bright: 174, contrast: 27, haze: 0.63, blur: 138, noise: 2.0,
+            modes: {
+              1: { conf: 0.54, miss: 0.30, ms: 0.35, steps: 'Original' },
+              6: { conf: 0.70, miss: 0.15, ms: 23.8, steps: 'Dehaze+Denoise+Deblur' },
+              7: { conf: 0.81, miss: 0.05, ms: 14.2, steps: 'Dehaze(45%)' },
+            }
+          },
+          {
+            deg: 'Motion Blur', bright: 122, contrast: 49, haze: 0.27, blur: 28, noise: 1.6,
+            modes: {
+              1: { conf: 0.61, miss: 0.25, ms: 0.35, steps: 'Original' },
+              6: { conf: 0.68, miss: 0.15, ms: 22.6, steps: 'Dehaze+Denoise+Deblur' },
+              7: { conf: 0.75, miss: 0.05, ms: 4.1,  steps: 'Deblur' },
+            }
+          },
+          {
+            deg: 'Sensor Noise', bright: 124, contrast: 61, haze: 0.16, blur: 840, noise: 11.4,
+            modes: {
+              1: { conf: 0.56, miss: 0.30, ms: 0.35, steps: 'Original' },
+              6: { conf: 0.69, miss: 0.15, ms: 22.9, steps: 'Dehaze+Denoise+Deblur' },
+              7: { conf: 0.78, miss: 0.05, ms: 8.4,  steps: 'Denoise' },
+            }
+          }
+        ];
+
+        let seed = 20261223;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) % 4294967296;
+          return seed / 4294967296;
+        };
+
+        const rows = [];
+        let stageIdx = 1;
+        let globalFrame = 1;
+
+        for (const env of envSpecs) {
+          for (const modeId of CORE_MODES) {
+            const spec = env.modes[modeId];
+            for (let f = 0; f < framesPerStage; f++) {
+              const elapsed = Number(((f / framesPerStage) * stageDuration).toFixed(2));
+              const corrMs = Math.max(0.1, spec.ms + (rand() - 0.5) * (spec.ms * 0.15));
+              const detMs = 23.5 + (rand() - 0.5) * 4.0;
+              const fps = Math.min(60, 1000 / (corrMs + detMs + 6.5));
+              const detected = rand() >= spec.miss;
+              const avgConf = detected
+                ? Math.min(0.96, Math.max(0.35, spec.conf + (rand() - 0.5) * 0.08))
+                : null;
+
+              rows.push({
+                timestamp: `2026-12-23 09:${String(30 + Math.floor(globalFrame / 60)).padStart(2, '0')}:${String(globalFrame % 60).padStart(2, '0')}`,
+                experiment_type: 'auto',
+                experiment_id: expId,
+                stage_index: stageIdx,
+                stage_total: totalStages,
+                stage_duration_s: stageDuration,
+                stage_elapsed_s: elapsed,
+                frame_index: globalFrame++,
+                source: 'urban_pedestrian_drive.mp4',
+                degradation: env.deg,
+                resolution: '640x480',
+                mode: modeId,
+                mode_name: MODE_LABELS[modeId],
+                correction_ms: corrMs,
+                detection_ms: f % 2 === 0 ? detMs : null,
+                fps: fps,
+                yolo_on: true,
+                avg_confidence: avgConf,
+                brightness: env.bright + (rand() - 0.5) * 6,
+                contrast: env.contrast + (rand() - 0.5) * 4,
+                haze_score: Math.max(0.02, Math.min(0.95, env.haze + (rand() - 0.5) * 0.04)),
+                blur_score: Math.max(8, env.blur + (rand() - 0.5) * 18),
+                noise_score: Math.max(0.4, env.noise + (rand() - 0.5) * 0.8),
+                adaptive_steps: spec.steps,
+              });
+            }
+            stageIdx++;
+          }
+        }
+        return rows;
+      }
+
+      // =========================================================================
+      // 6. File Handling & Filter Population
+      // =========================================================================
+      async function handleFiles(files) {
+        if (!files || files.length === 0) return;
+        let added = 0;
+        for (const file of files) {
+          try {
+            const text = await file.text();
+            const parsed = parseCSVText(text);
+            if (parsed.length === 0) {
+              showToast(`'${file.name}'에서 유효한 데이터를 찾지 못했습니다.`, 'error');
+              continue;
+            }
+            rawRows = rawRows.concat(parsed);
+            uploadedFiles.push({ name: file.name, count: parsed.length });
+            added += parsed.length;
+          } catch (err) {
+            showToast(`'${file.name}' 파싱 오류: ${err.message}`, 'error');
+          }
+        }
+        if (added > 0) {
+          showToast(`총 ${added.toLocaleString()}개 프레임을 불러왔습니다.`, 'success');
+          renderFileChips();
+          populateFilters();
+          applyFiltersAndRender();
+        }
+      }
+
+      function renderFileChips() {
+        const hasData = uploadedFiles.length > 0;
+        fileListContainer.classList.toggle('hidden', !hasData);
+        clearDataBtn.classList.toggle('hidden', !hasData);
+        dashboardContent.classList.toggle('hidden', !hasData);
+        autoStatusBanner.classList.toggle('hidden', !hasData);
+        if (!hasData) return;
+
+        fileChips.innerHTML = uploadedFiles.map((f) => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-medium">
+            <span>${escapeHtml(f.name)}</span>
+            <span class="text-blue-500 font-semibold">(${f.count.toLocaleString()}행)</span>
+          </span>
+        `).join('');
+      }
+
+      function populateFilters() {
+        const fill = (el, values, allLabel, formatter = (v) => v) => {
+          const prev = el.value;
+          const unique = [...new Set(values)];
+          el.innerHTML = `<option value="ALL">${allLabel}</option>` +
+            unique.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(formatter(v))}</option>`).join('');
+          if (unique.map(String).includes(prev)) el.value = prev;
+        };
+
+        const expIds = [...new Set(rawRows.map((r) => r.experiment_id))].sort().reverse();
+        fill(filterExpId, expIds, '전체 실험', (v) => v === 'manual' ? '수동 기록 (manual)' : `자동 실험 ${v}`);
+
+        const envs = getOrderedEnvs(rawRows);
+        fill(filterDegradation, envs, '전체 환경');
+
+        const modes = [...new Set(rawRows.map((r) => r.mode))].sort((a, b) => a - b);
+        fill(filterMode, modes, '전체 모드', (m) => `Mode ${m}: ${MODE_LABELS[m] || m}`);
+      }
+
+      // =========================================================================
+      // 7. Filtering & Master Render
+      // =========================================================================
+      function applyFiltersAndRender() {
+        const expVal = filterExpId.value;
+        const degVal = filterDegradation.value;
+        const modeVal = filterMode.value;
+        const core3 = filterCore3Only.checked;
+        const yoloOnly = filterYoloOnly.checked;
+
+        filteredRows = rawRows.filter((r) => {
+          if (expVal !== 'ALL' && r.experiment_id !== expVal) return false;
+          if (degVal !== 'ALL' && r.degradation !== degVal) return false;
+          if (modeVal !== 'ALL' && String(r.mode) !== modeVal) return false;
+          if (core3 && !CORE_MODES.includes(r.mode)) return false;
+          if (yoloOnly && !r.yolo_on) return false;
+          return true;
+        });
+
+        renderAutoStatusBanner();
+        renderKPIsAndReport();
+        renderMatrixTable();
+        renderAllCharts();
+        renderDetailTable();
+      }
+
+      function renderAutoStatusBanner() {
+        const total = filteredRows.length;
+        const autoRows = filteredRows.filter((r) => r.experiment_type === 'auto');
+        const isAuto = autoRows.length > 0;
+        const badge = document.getElementById('bannerBadge');
+        badge.textContent = isAuto ? 'AUTO EXP' : 'MANUAL LOG';
+        badge.className = isAuto
+          ? 'px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold text-xs'
+          : 'px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30 font-bold text-xs';
+
+        const expIds = [...new Set(filteredRows.map((r) => r.experiment_id))];
+        document.getElementById('bannerExpId').textContent =
+          `실험 ID: ${expIds.length === 1 ? expIds[0] : `${expIds.length}개 병합`}`;
+
+        const stageSet = new Set(autoRows.map((r) => r.stage_index).filter((s) => s !== null));
+        const stageTotal = autoRows.find((r) => r.stage_total !== null)?.stage_total ?? 15;
+        const duration = autoRows.find((r) => r.stage_duration_s !== null)?.stage_duration_s;
+
+        document.getElementById('bannerStages').textContent =
+          isAuto ? `완료 단계: ${stageSet.size}/${stageTotal}단계` : `조건 조합: ${new Set(filteredRows.map((r) => `${r.degradation}|${r.mode}`)).size}개`;
+        document.getElementById('bannerDuration').textContent =
+          duration ? `단계당 시간: ${duration}초` : '단계당 시간: 수동';
+        document.getElementById('bannerFrames').textContent = `총 프레임: ${total.toLocaleString()}개`;
+
+        const yoloOnCount = filteredRows.filter((r) => r.yolo_on).length;
+        const yoloPct = total > 0 ? (yoloOnCount / total) * 100 : 0;
+        document.getElementById('bannerYoloRate').textContent = `YOLO 활성 비율: ${yoloPct.toFixed(1)}%`;
+      }
+
+      // =========================================================================
+      // 8. KPIs & Auto-Generated Research Report Summary
+      // =========================================================================
+      function renderKPIsAndReport() {
+        const harshRows = filteredRows.filter((r) => r.degradation !== 'None');
+        const cleanRows = filteredRows.filter((r) => r.degradation === 'None');
+
+        const statOf = (rows, mode, field) => calcStats(rows.filter((r) => r.mode === mode).map((r) => r[field])).mean;
+
+        // KPI 1: Harsh weather confidence (M7 vs M1)
+        const hM1 = statOf(harshRows, 1, 'avg_confidence');
+        const hM6 = statOf(harshRows, 6, 'avg_confidence');
+        const hM7 = statOf(harshRows, 7, 'avg_confidence');
+
+        if (hM7 !== null && hM1 !== null) {
+          const diff = hM7 - hM1;
+          const sign = diff >= 0 ? '+' : '';
+          document.getElementById('kpiHarshConf').textContent = `${hM7.toFixed(3)} (${sign}${diff.toFixed(3)})`;
+          document.getElementById('kpiHarshConfSub').textContent = `Original ${hM1.toFixed(3)} → Adaptive ${hM7.toFixed(3)}`;
+        } else {
+          document.getElementById('kpiHarshConf').textContent = hM7 !== null ? hM7.toFixed(3) : '-';
+          document.getElementById('kpiHarshConfSub').textContent = '악천후 비교 데이터 부족';
+        }
+
+        // KPI 2: Overall correction time reduction (M7 vs M6)
+        const allMsM1 = statOf(filteredRows, 1, 'correction_ms');
+        const allMsM6 = statOf(filteredRows, 6, 'correction_ms');
+        const allMsM7 = statOf(filteredRows, 7, 'correction_ms');
+
+        if (allMsM6 !== null && allMsM7 !== null && allMsM6 > 0) {
+          const redPct = ((allMsM6 - allMsM7) / allMsM6) * 100;
+          document.getElementById('kpiTimeReduction').textContent = `${redPct >= 0 ? '-' : '+'}${Math.abs(redPct).toFixed(1)}%`;
+          document.getElementById('kpiTimeReductionSub').textContent = `All ${allMsM6.toFixed(1)}ms → Adaptive ${allMsM7.toFixed(1)}ms`;
+        } else {
+          document.getElementById('kpiTimeReduction').textContent = allMsM7 !== null ? `${allMsM7.toFixed(1)}ms` : '-';
+          document.getElementById('kpiTimeReductionSub').textContent = 'M6/M7 비교 데이터 부족';
+        }
+
+        // KPI 3: Avg FPS
+        const fpsM1 = statOf(filteredRows, 1, 'fps');
+        const fpsM6 = statOf(filteredRows, 6, 'fps');
+        const fpsM7 = statOf(filteredRows, 7, 'fps');
+        document.getElementById('kpiAvgFps').textContent = fpsM7 !== null ? `${fpsM7.toFixed(1)} FPS` : (fpsM1 !== null ? `${fpsM1.toFixed(1)} FPS` : '-');
+        document.getElementById('kpiAvgFpsSub').textContent =
+          `M1: ${fmt(fpsM1, 1)} | M6: ${fmt(fpsM6, 1)} | M7: ${fmt(fpsM7, 1)}`;
+
+        // KPI 4: Experiment uniformity
+        const stageGroups = new Map();
+        for (const r of filteredRows) {
+          const key = r.stage_index !== null ? `S${r.stage_index}` : `${r.degradation}|${r.mode}`;
+          stageGroups.set(key, (stageGroups.get(key) || 0) + 1);
+        }
+        const stageCount = stageGroups.size;
+        const avgFramesPerStage = stageCount > 0 ? filteredRows.length / stageCount : 0;
+        document.getElementById('kpiUniformity').textContent = `${stageCount}개 구간`;
+        document.getElementById('kpiUniformitySub').textContent =
+          `구간당 평균 ${avgFramesPerStage.toFixed(1)}프레임 (총 ${filteredRows.length.toLocaleString()}행)`;
+
+        // Auto Report Text Generation
+        const cleanMsM6 = statOf(cleanRows, 6, 'correction_ms');
+        const cleanMsM7 = statOf(cleanRows, 7, 'correction_ms');
+        const cleanConfM1 = statOf(cleanRows, 1, 'avg_confidence');
+        const cleanConfM6 = statOf(cleanRows, 6, 'avg_confidence');
+        const cleanConfM7 = statOf(cleanRows, 7, 'avg_confidence');
+
+        const sentences = [];
+        if (hM7 !== null && hM1 !== null) {
+          const diff = hM7 - hM1;
+          const pct = hM1 > 0 ? (diff / hM1) * 100 : 0;
+          sentences.push(
+            `• [악천후 보행자 인식 개선] 정상 환경(None)을 제외한 악천후 조건에서 적응형 보정(Mode 7)의 평균 YOLO 신뢰도는 ${hM7.toFixed(3)}으로, 원본(Mode 1, ${hM1.toFixed(3)}) 대비 ${diff >= 0 ? '+' : ''}${diff.toFixed(3)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)${hM6 !== null ? `, 전체 보정(Mode 6, ${hM6.toFixed(3)}) 대비 ${hM7 - hM6 >= 0 ? '+' : ''}${(hM7 - hM6).toFixed(3)}` : ''} 변화를 보였습니다.`
+          );
+        }
+        if (cleanMsM7 !== null && cleanMsM6 !== null) {
+          sentences.push(
+            `• [맑은 환경 연산 생략 효과] 정상 환경(None)에서 적응형 보정은 불필요한 필터를 생략하여 평균 보정 시간이 ${cleanMsM7.toFixed(2)}ms에 불과했으며(전체 보정 ${cleanMsM6.toFixed(2)}ms 대비 ${(cleanMsM6 - cleanMsM7).toFixed(1)}ms 절감), 평균 신뢰도도 ${fmt(cleanConfM7, 3)}(원본 ${fmt(cleanConfM1, 3)}, 전체 보정 ${fmt(cleanConfM6, 3)})로 과보정에 의한 왜곡을 방지했습니다.`
+          );
+        }
+        if (allMsM7 !== null && allMsM6 !== null && allMsM6 > 0) {
+          const redPct = ((allMsM6 - allMsM7) / allMsM6) * 100;
+          sentences.push(
+            `• [실시간 처리 효율성] 전체 실험 구간 기준 적응형 보정의 평균 보정 시간은 ${allMsM7.toFixed(2)}ms로 전체 보정(${allMsM6.toFixed(2)}ms) 대비 ${redPct.toFixed(1)}% 단축되었으며, 평균 FPS는 ${fmt(fpsM7, 1)} FPS(전체 보정 ${fmt(fpsM6, 1)} FPS)를 기록했습니다.`
+          );
+        }
+        if (sentences.length === 0) {
+          sentences.push('• 현재 필터 조건에서는 핵심 3모드(Original, All Corrections, Adaptive Auto) 비교 데이터가 부족합니다. 필터를 전체로 설정하거나 15단계 자동 실험 CSV를 불러오세요.');
+        }
+
+        currentReportPlainText = sentences.join('\n');
+        document.getElementById('autoReportText').innerHTML = sentences
+          .map((s) => `<p>${escapeHtml(s)}</p>`)
+          .join('');
+      }
+
+      // =========================================================================
+      // 9. Core Section: 5 Environments x 3 Modes Comparison Matrix
+      // =========================================================================
+      function computeCellMetric(rows, mode, metricKey) {
+        const subset = rows.filter((r) => r.mode === mode);
+        if (subset.length === 0) return null;
+        if (metricKey === 'conf') return calcStats(subset.map((r) => r.avg_confidence)).mean;
+        if (metricKey === 'corr_ms') return calcStats(subset.map((r) => r.correction_ms)).mean;
+        if (metricKey === 'fps') return calcStats(subset.map((r) => r.fps)).mean;
+        if (metricKey === 'detect_rate') {
+          const valid = subset.filter((r) => r.avg_confidence !== null).length;
+          return (valid / subset.length) * 100;
+        }
+        return null;
+      }
+
+      function renderMatrixTable() {
+        const tbody = document.getElementById('matrixTableBody');
+        const envs = getOrderedEnvs(filteredRows);
+        const higherIsBetter = activeMatrixMetric !== 'corr_ms';
+        const digits = activeMatrixMetric === 'conf' ? 3 : (activeMatrixMetric === 'corr_ms' ? 2 : 1);
+        const unit = activeMatrixMetric === 'corr_ms' ? ' ms' : (activeMatrixMetric === 'detect_rate' ? '%' : '');
+
+        const rowDefs = [
+          ...envs.map((env) => ({
+            label: env,
+            rows: filteredRows.filter((r) => r.degradation === env),
+            isSummary: false,
+          })),
+          {
+            label: '악천후 평균 (None 제외)',
+            rows: filteredRows.filter((r) => r.degradation !== 'None'),
+            isSummary: true,
+          },
+          {
+            label: '전체 평균',
+            rows: filteredRows,
+            isSummary: true,
+          },
+        ];
+
+        const exportRows = [];
+        const htmlRows = rowDefs.map((def) => {
+          const v1 = computeCellMetric(def.rows, 1, activeMatrixMetric);
+          const v6 = computeCellMetric(def.rows, 6, activeMatrixMetric);
+          const v7 = computeCellMetric(def.rows, 7, activeMatrixMetric);
+
+          const candidates = [
+            { mode: 1, name: 'Original', val: v1 },
+            { mode: 6, name: 'All Corrections', val: v6 },
+            { mode: 7, name: 'Adaptive Auto', val: v7 },
+          ].filter((c) => c.val !== null);
+
+          let bestMode = null;
+          if (candidates.length > 0) {
+            bestMode = candidates.reduce((best, cur) =>
+              higherIsBetter ? (cur.val > best.val ? cur : best) : (cur.val < best.val ? cur : best)
+            );
+          }
+
+          const fmtDelta = (a, b) => {
+            if (a === null || b === null) return { text: '-', cls: 'text-slate-400' };
+            const d = a - b;
+            const good = higherIsBetter ? d > 0 : d < 0;
+            const neutral = Math.abs(d) < 1e-4;
+            const sign = d >= 0 ? '+' : '';
+            const cls = neutral ? 'text-slate-500' : (good ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold');
+            return { text: `${sign}${d.toFixed(digits)}${unit}`, cls };
+          };
+
+          const d71 = fmtDelta(v7, v1);
+          const d76 = fmtDelta(v7, v6);
+
+          const cellClass = (m) => {
+            if (bestMode && bestMode.mode === m) {
+              return 'bg-emerald-50/90 text-emerald-800 font-bold';
+            }
+            return '';
+          };
+
+          const badgeHtml = bestMode
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
+                bestMode.mode === 7 ? 'bg-emerald-100 text-emerald-800' :
+                bestMode.mode === 6 ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700'
+              }">M${bestMode.mode} ${bestMode.name}</span>`
+            : '<span class="text-slate-400">-</span>';
+
+          exportRows.push([
+            def.label,
+            v1 !== null ? v1.toFixed(digits) : '',
+            v6 !== null ? v6.toFixed(digits) : '',
+            v7 !== null ? v7.toFixed(digits) : '',
+            d71.text,
+            d76.text,
+            bestMode ? `Mode ${bestMode.mode} (${bestMode.name})` : '-',
+          ]);
+
+          const trClass = def.isSummary
+            ? 'bg-slate-100/80 font-semibold border-t-2 border-slate-300'
+            : 'hover:bg-slate-50';
+
+          return `
+            <tr class="${trClass}">
+              <td class="py-3 px-4 font-semibold text-slate-800">${escapeHtml(def.label)}</td>
+              <td class="py-3 px-4 text-right tabular-nums ${cellClass(1)}">${v1 !== null ? v1.toFixed(digits) + unit : '-'}</td>
+              <td class="py-3 px-4 text-right tabular-nums ${cellClass(6)}">${v6 !== null ? v6.toFixed(digits) + unit : '-'}</td>
+              <td class="py-3 px-4 text-right tabular-nums ${cellClass(7)}">${v7 !== null ? v7.toFixed(digits) + unit : '-'}</td>
+              <td class="py-3 px-4 text-right tabular-nums ${d71.cls}">${d71.text}</td>
+              <td class="py-3 px-4 text-right tabular-nums ${d76.cls}">${d76.text}</td>
+              <td class="py-3 px-4 text-center">${badgeHtml}</td>
+            </tr>
+          `;
+        });
+
+        tbody.innerHTML = htmlRows.join('');
+        currentMatrixExport = {
+          headers: ['환경 조건', 'Original (1)', 'All Corrections (6)', 'Adaptive Auto (7)', 'Adaptive vs Original', 'Adaptive vs All', '환경별 최고 모드'],
+          rows: exportRows,
+        };
+      }
+
+      // =========================================================================
+      // 10. Five Interactive Charts (Chart.js)
+      // =========================================================================
+      function destroyChart(key) {
+        if (charts[key]) {
+          charts[key].destroy();
+          charts[key] = null;
+        }
+      }
+
+      function renderAllCharts() {
+        renderEnvConfChart();
+        renderEnvPerfChart();
+        renderTimelineChart();
+        renderScatterChart();
+        renderAdaptiveEnvChart();
+      }
+
+      // Chart 1: Env x 3 Modes Confidence
+      function renderEnvConfChart() {
+        destroyChart('envConfChart');
+        const envs = getOrderedEnvs(filteredRows);
+        const datasets = CORE_MODES.map((m) => ({
+          label: `M${m} ${MODE_LABELS[m]}`,
+          data: envs.map((env) => {
+            const val = computeCellMetric(filteredRows.filter((r) => r.degradation === env), m, 'conf');
+            return val !== null ? Number(val.toFixed(4)) : 0;
+          }),
+          backgroundColor: MODE_COLORS[m].bg,
+          borderColor: MODE_COLORS[m].border,
+          borderWidth: 1.5,
+          borderRadius: 5,
+        }));
+
+        charts.envConfChart = new Chart(document.getElementById('envConfChart').getContext('2d'), {
+          type: 'bar',
+          data: { labels: envs, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, max: 1.0, title: { display: true, text: 'Avg Confidence' }, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          },
+          plugins: [whiteBgPlugin]
+        });
+      }
+
+      // Chart 2: Env x 3 Modes Performance (ms / FPS)
+      function renderEnvPerfChart() {
+        destroyChart('envPerfChart');
+        const envs = getOrderedEnvs(filteredRows);
+        const metricKey = activePerfChartMode;
+        const yLabel = metricKey === 'corr_ms' ? 'Correction Time (ms)' : 'Average FPS';
+
+        const datasets = CORE_MODES.map((m) => ({
+          label: `M${m} ${MODE_LABELS[m]}`,
+          data: envs.map((env) => {
+            const val = computeCellMetric(filteredRows.filter((r) => r.degradation === env), m, metricKey);
+            return val !== null ? Number(val.toFixed(2)) : 0;
+          }),
+          backgroundColor: MODE_COLORS[m].bg,
+          borderColor: MODE_COLORS[m].border,
+          borderWidth: 1.5,
+          borderRadius: 5,
+        }));
+
+        charts.envPerfChart = new Chart(document.getElementById('envPerfChart').getContext('2d'), {
+          type: 'bar',
+          data: { labels: envs, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: yLabel }, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          },
+          plugins: [whiteBgPlugin]
+        });
+      }
+
+      // Chart 3: 15-Stage Timeline
+      function renderTimelineChart() {
+        destroyChart('timelineChart');
+        const metric = tsMetricSelect.value;
+        const metricLabel = tsMetricSelect.options[tsMetricSelect.selectedIndex].text;
+
+        const hasStages = filteredRows.some((r) => r.stage_index !== null);
+        let labels = [];
+        let dataPoints = [];
+        let metaList = [];
+
+        if (hasStages) {
+          // Aggregate by stage_index (Stage 1..15) for clean timeline view
+          const byStage = new Map();
+          for (const r of filteredRows) {
+            const k = r.stage_index ?? 0;
+            if (!byStage.has(k)) byStage.set(k, []);
+            byStage.get(k).push(r);
+          }
+          const sortedStages = [...byStage.entries()].sort((a, b) => a[0] - b[0]);
+          for (const [st, rows] of sortedStages) {
+            const first = rows[0];
+            const stat = calcStats(rows.map((r) => r[metric]));
+            labels.push(`S${st} (${first.degradation.split('(')[0]}·M${first.mode})`);
+            dataPoints.push(stat.mean !== null ? Number(stat.mean.toFixed(3)) : null);
+            metaList.push({
+              title: `Stage ${st}: ${first.degradation} → M${first.mode} ${first.mode_name}`,
+              steps: first.adaptive_steps || '-',
+              frames: rows.length,
+              mode: first.mode,
+            });
+          }
+        } else {
+          // Frame-order fallback for manual CSVs
+          const maxPts = 400;
+          const step = filteredRows.length > maxPts ? Math.ceil(filteredRows.length / maxPts) : 1;
+          const sampled = filteredRows.filter((_, i) => i % step === 0);
+          labels = sampled.map((r, i) => `#${r.frame_index || (i + 1)}`);
+          dataPoints = sampled.map((r) => r[metric]);
+          metaList = sampled.map((r) => ({
+            title: `Frame #${r.frame_index}: ${r.degradation} → M${r.mode} ${r.mode_name}`,
+            steps: r.adaptive_steps || '-',
+            frames: 1,
+            mode: r.mode,
+          }));
+        }
+
+        const pointColors = metaList.map((m) => (MODE_COLORS[m.mode]?.border || 'rgb(37, 99, 235)'));
+
+        charts.timelineChart = new Chart(document.getElementById('timelineChart').getContext('2d'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: metricLabel,
+              data: dataPoints,
+              borderColor: 'rgb(37, 99, 235)',
+              backgroundColor: 'rgba(37, 99, 235, 0.08)',
+              pointBackgroundColor: pointColors,
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 1.5,
+              pointRadius: hasStages ? 5.5 : (labels.length > 120 ? 0 : 3),
+              pointHoverRadius: 7,
+              borderWidth: 2,
+              fill: true,
+              tension: 0.2,
+              spanGaps: true,
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  title: (items) => metaList[items[0].dataIndex]?.title || '',
+                  afterLabel: (ctx) => {
+                    const meta = metaList[ctx.dataIndex];
+                    return meta ? [`적용 필터: ${meta.steps}`, ...(hasStages ? [`프레임 수: ${meta.frames}`] : [])] : [];
+                  }
+                }
+              }
+            },
+            scales: {
+              y: { title: { display: true, text: metricLabel }, grid: { color: '#f1f5f9' } },
+              x: { ticks: { maxTicksLimit: 15 }, grid: { display: false } }
+            }
+          },
+          plugins: [whiteBgPlugin]
+        });
+      }
+
+      // Chart 4: Speed-Accuracy Scatter Plot
+      function renderScatterChart() {
+        destroyChart('scatterChart');
+        const envs = getOrderedEnvs(filteredRows);
+        const datasets = CORE_MODES.map((m) => {
+          const pts = [];
+          for (const env of envs) {
+            const sub = filteredRows.filter((r) => r.degradation === env && r.mode === m);
+            const x = calcStats(sub.map((r) => r.correction_ms)).mean;
+            const y = calcStats(sub.map((r) => r.avg_confidence)).mean;
+            if (x !== null && y !== null) {
+              pts.push({ x: Number(x.toFixed(2)), y: Number(y.toFixed(4)), env, modeName: MODE_LABELS[m] });
+            }
+          }
+          return {
+            label: `M${m} ${MODE_LABELS[m]}`,
+            data: pts,
+            backgroundColor: MODE_COLORS[m].bg,
+            borderColor: MODE_COLORS[m].border,
+            borderWidth: 1.5,
+            pointRadius: 7,
+            pointHoverRadius: 9,
+          };
+        });
+
+        charts.scatterChart = new Chart(document.getElementById('scatterChart').getContext('2d'), {
+          type: 'scatter',
+          data: { datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => {
+                    const p = ctx.raw;
+                    return `${p.env} · ${p.modeName}: ${p.x}ms, 신뢰도 ${p.y.toFixed(3)}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: { beginAtZero: true, title: { display: true, text: '평균 보정 시간 (ms) — 낮을수록 빠름' }, grid: { color: '#f1f5f9' } },
+              y: { beginAtZero: true, max: 1.0, title: { display: true, text: '평균 YOLO 신뢰도 — 높을수록 우수' }, grid: { color: '#f1f5f9' } }
+            }
+          },
+          plugins: [whiteBgPlugin]
+        });
+      }
+
+      // Chart 5: Mode 7 Adaptive Steps per Environment (Horizontal Stacked Bar %)
+      function renderAdaptiveEnvChart() {
+        destroyChart('adaptiveEnvChart');
+        const m7Rows = filteredRows.filter((r) => r.mode === 7);
+        const emptyEl = document.getElementById('adaptiveEmptyState');
+        const boxEl = document.getElementById('adaptiveChartBox');
+
+        if (m7Rows.length === 0) {
+          emptyEl.classList.remove('hidden');
+          boxEl.classList.add('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+        boxEl.classList.remove('hidden');
+
+        const envs = getOrderedEnvs(m7Rows);
+        const allSteps = [...new Set(m7Rows.map((r) => r.adaptive_steps || 'None'))];
+        const palette = [
+          'rgba(16, 185, 129, 0.85)',
+          'rgba(59, 130, 246, 0.85)',
+          'rgba(245, 158, 11, 0.85)',
+          'rgba(139, 92, 246, 0.85)',
+          'rgba(236, 72, 153, 0.85)',
+          'rgba(100, 116, 139, 0.85)',
+        ];
+
+        const datasets = allSteps.map((step, idx) => ({
+          label: step,
+          data: envs.map((env) => {
+            const envRows = m7Rows.filter((r) => r.degradation === env);
+            if (envRows.length === 0) return 0;
+            const matchCount = envRows.filter((r) => (r.adaptive_steps || 'None') === step).length;
+            return Number(((matchCount / envRows.length) * 100).toFixed(1));
+          }),
+          backgroundColor: palette[idx % palette.length],
+          borderRadius: 4,
+        }));
+
+        charts.adaptiveEnvChart = new Chart(document.getElementById('adaptiveEnvChart').getContext('2d'), {
+          type: 'bar',
+          data: { labels: envs, datasets },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { stacked: true, beginAtZero: true, max: 100, title: { display: true, text: '적용 비율 (%)' }, grid: { color: '#f1f5f9' } },
+              y: { stacked: true, grid: { display: false } }
+            },
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: ${ctx.raw}%`
+                }
+              }
+            }
+          },
+          plugins: [whiteBgPlugin]
+        });
+      }
+
+      // =========================================================================
+      // 11. Detailed Stage / Condition Statistics Table (Sortable)
+      // =========================================================================
+      function renderDetailTable() {
+        const groups = new Map();
+        for (const r of filteredRows) {
+          const key = r.stage_index !== null
+            ? `S${r.stage_index}|${r.degradation}|${r.mode}`
+            : `M|${r.degradation}|${r.mode}`;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(r);
+        }
+
+        detailRowsCache = [...groups.values()].map((rows) => {
+          const f = rows[0];
+          const corr = calcStats(rows.map((r) => r.correction_ms));
+          const det = calcStats(rows.map((r) => r.detection_ms));
+          const fps = calcStats(rows.map((r) => r.fps));
+          const conf = calcStats(rows.map((r) => r.avg_confidence));
+          const b = calcStats(rows.map((r) => r.brightness)).mean;
+          const c = calcStats(rows.map((r) => r.contrast)).mean;
+          const h = calcStats(rows.map((r) => r.haze_score)).mean;
+          const bl = calcStats(rows.map((r) => r.blur_score)).mean;
+          const n = calcStats(rows.map((r) => r.noise_score)).mean;
+
+          const stepFreq = {};
+          for (const r of rows) {
+            const s = r.adaptive_steps || '-';
+            stepFreq[s] = (stepFreq[s] || 0) + 1;
+          }
+          const topStep = Object.entries(stepFreq).sort((a, b) => b[1] - a[1])[0]?.[0] || '-';
+          const duration = f.stage_duration_s ?? (rows.length > 0 ? Math.max(...rows.map((r) => r.stage_elapsed_s ?? 0)) : null);
+
+          return {
+            stage: f.stage_index ?? 999,
+            stageLabel: f.stage_index !== null ? `${f.stage_index}/${f.stage_total ?? 15}` : '-',
+            degradation: f.degradation,
+            mode: f.mode,
+            mode_name: f.mode_name,
+            frames: rows.length,
+            duration: duration && duration > 0 ? duration : null,
+            corrMean: corr.mean,
+            corrStd: corr.std,
+            detMean: det.mean,
+            fpsMean: fps.mean,
+            confMean: conf.mean,
+            confStd: conf.std,
+            envSummary: `${fmt(b, 0)} / ${fmt(c, 0)} / ${fmt(h, 2)} / ${fmt(bl, 0)} / ${fmt(n, 1)}`,
+            topStep,
+          };
+        });
+
+        sortAndDrawDetailTable();
+      }
+
+      function sortAndDrawDetailTable() {
+        const { key, dir } = detailSort;
+        const mult = dir === 'asc' ? 1 : -1;
+        const sorted = [...detailRowsCache].sort((a, b) => {
+          const va = a[key];
+          const vb = b[key];
+          if (va === null || va === undefined) return 1;
+          if (vb === null || vb === undefined) return -1;
+          if (typeof va === 'string') return va.localeCompare(vb) * mult;
+          return (va - vb) * mult;
+        });
+
+        const tbody = document.getElementById('detailTableBody');
+        if (sorted.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">표시할 데이터가 없습니다.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = sorted.map((d) => {
+          const isM7 = d.mode === 7;
+          return `
+            <tr class="${isM7 ? 'bg-emerald-50/50' : 'hover:bg-slate-50'}">
+              <td class="py-2.5 px-3 font-semibold text-slate-600">${d.stageLabel}</td>
+              <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(d.degradation)}</td>
+              <td class="py-2.5 px-3 font-semibold ${isM7 ? 'text-emerald-700' : 'text-slate-700'}">M${d.mode} ${escapeHtml(d.mode_name)}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums">${d.frames}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums">${fmt(d.duration, 1)}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums">${d.corrMean !== null ? `${d.corrMean.toFixed(2)} ±${d.corrStd.toFixed(2)}` : '-'}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums">${fmt(d.detMean, 1)}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums">${fmt(d.fpsMean, 1)}</td>
+              <td class="py-2.5 px-3 text-right tabular-nums font-medium">${d.confMean !== null ? `${d.confMean.toFixed(3)} ±${d.confStd.toFixed(3)}` : '-'}</td>
+              <td class="py-2.5 px-3 text-slate-500 tabular-nums">${d.envSummary}</td>
+              <td class="py-2.5 px-3 text-slate-600">${escapeHtml(d.topStep)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // =========================================================================
+      // 12. Event Listeners
+      // =========================================================================
+      dropZone.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        handleFiles(e.target.files);
+        fileInput.value = '';
+      });
+      ['dragenter', 'dragover'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-blue-500', 'bg-blue-50/50');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-blue-500', 'bg-blue-50/50');
+        });
+      });
+      dropZone.addEventListener('drop', (e) => {
+        const files = [...(e.dataTransfer?.files || [])].filter((f) =>
+          f.name.toLowerCase().endsWith('.csv') || f.type === 'text/csv'
+        );
+        if (files.length === 0) {
+          showToast('CSV 파일만 업로드할 수 있습니다.', 'error');
+          return;
+        }
+        handleFiles(files);
+      });
+
+      loadDemoBtn.addEventListener('click', () => {
+        rawRows = generateAutoDemoData();
+        uploadedFiles = [{ name: 'auto_experiment_20261223_093000.csv (샘플 15단계)', count: rawRows.length }];
+        renderFileChips();
+        populateFilters();
+        applyFiltersAndRender();
+        showToast('5환경 × 3모드(15단계, 300행) 자동 실험 샘플 데이터를 불러왔습니다.', 'success');
+      });
+
+      clearDataBtn.addEventListener('click', () => {
+        rawRows = [];
+        filteredRows = [];
+        uploadedFiles = [];
+        Object.keys(charts).forEach(destroyChart);
+        renderFileChips();
+        showToast('모든 데이터를 초기화했습니다.', 'info');
+      });
+
+      [filterExpId, filterDegradation, filterMode, filterCore3Only, filterYoloOnly].forEach((el) => {
+        el.addEventListener('change', applyFiltersAndRender);
+      });
+
+      // Matrix Metric Tabs
+      document.querySelectorAll('.matrix-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeMatrixMetric = btn.dataset.metric;
+          document.querySelectorAll('.matrix-tab').forEach((b) => {
+            const active = b === btn;
+            b.className = `matrix-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              active ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            }`;
+          });
+          renderMatrixTable();
+        });
+      });
+
+      // Chart 2 Performance Toggle
+      const setPerfToggle = (mode) => {
+        activePerfChartMode = mode;
+        const msActive = mode === 'corr_ms';
+        perfToggleMs.className = `px-2.5 py-1 rounded-md font-semibold cursor-pointer ${msActive ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+        perfToggleFps.className = `px-2.5 py-1 rounded-md font-semibold cursor-pointer ${!msActive ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+        renderEnvPerfChart();
+      };
+      perfToggleMs.addEventListener('click', () => setPerfToggle('corr_ms'));
+      perfToggleFps.addEventListener('click', () => setPerfToggle('fps'));
+
+      tsMetricSelect.addEventListener('change', renderTimelineChart);
+
+      // Detail Table Sorting
+      document.querySelectorAll('#detailTableHeader th[data-sort]').forEach((th) => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.sort;
+          if (detailSort.key === key) {
+            detailSort.dir = detailSort.dir === 'asc' ? 'desc' : 'asc';
+          } else {
+            detailSort = { key, dir: 'asc' };
+          }
+          sortAndDrawDetailTable();
+        });
+      });
+
+      // Copy & Export Buttons
+      document.getElementById('copyReportBtn').addEventListener('click', () => {
+        if (!currentReportPlainText) return;
+        copyTextToClipboard(currentReportPlainText, '탐구 보고서용 요약 문장이 복사되었습니다.');
+      });
+
+      document.getElementById('copyMatrixTsvBtn').addEventListener('click', () => {
+        if (currentMatrixExport.rows.length === 0) return;
+        const tsv = [
+          currentMatrixExport.headers.join('\t'),
+          ...currentMatrixExport.rows.map((r) => r.join('\t'))
+        ].join('\n');
+        copyTextToClipboard(tsv, '비교 매트릭스 표(TSV)가 복사되었습니다. 엑셀/한글에 붙여넣으세요.');
+      });
+
+      document.getElementById('downloadMatrixCsvBtn').addEventListener('click', () => {
+        if (currentMatrixExport.rows.length === 0) return;
+        downloadCsvFile(
+          currentMatrixExport.headers,
+          currentMatrixExport.rows,
+          `matrix_${activeMatrixMetric}_${new Date().toISOString().slice(0, 10)}.csv`
+        );
+      });
+
+      const buildDetailExport = () => {
+        const headers = ['Stage', '환경', '모드', '프레임 수', '시간(s)', '보정시간 평균(ms)', '보정시간 SD', '탐지시간(ms)', 'FPS', '신뢰도 평균', '신뢰도 SD', '환경지표(B/C/H/Bl/N)', '주요 적용 필터'];
+        const rows = detailRowsCache.map((d) => [
+          d.stageLabel, d.degradation, `Mode ${d.mode} (${d.mode_name})`, d.frames,
+          fmt(d.duration, 1, ''), fmt(d.corrMean, 2, ''), fmt(d.corrStd, 2, ''),
+          fmt(d.detMean, 1, ''), fmt(d.fpsMean, 1, ''), fmt(d.confMean, 4, ''), fmt(d.confStd, 4, ''),
+          d.envSummary, d.topStep,
+        ]);
+        return { headers, rows };
+      };
+
+      document.getElementById('copyDetailTsvBtn').addEventListener('click', () => {
+        if (detailRowsCache.length === 0) return;
+        const { headers, rows } = buildDetailExport();
+        const tsv = [headers.join('\t'), ...rows.map((r) => r.join('\t'))].join('\n');
+        copyTextToClipboard(tsv, '단계별 상세 요약표(TSV)가 복사되었습니다.');
+      });
+
+      document.getElementById('downloadDetailCsvBtn').addEventListener('click', () => {
+        if (detailRowsCache.length === 0) return;
+        const { headers, rows } = buildDetailExport();
+        downloadCsvFile(headers, rows, `stage_detail_summary_${new Date().toISOString().slice(0, 10)}.csv`);
+      });
+
+      // Chart PNG Exports
+      document.querySelectorAll('.export-chart-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.exportChart;
+          const filename = btn.dataset.filename || 'chart.png';
+          const chart = charts[key];
+          if (!chart) {
+            showToast('저장할 차트가 없습니다.', 'error');
+            return;
+          }
+          const url = chart.toBase64Image('image/png', 1.0);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast(`'${filename}' 이미지를 저장했습니다.`, 'success');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
